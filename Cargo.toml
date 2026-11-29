@@ -10,3 +10,8 @@ repository = "https://github.com/cubearc/play"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# Preview builds use dev artifacts under the same CPU limit as packaged workers.
+# Keep fixed-width group arithmetic within that limit on slower Intel runners.
+[profile.dev.package."crypto-bigint@0.7.11"]
+opt-level = 2
