@@ -1175,9 +1175,11 @@ dependencies = [
  "lofty",
  "lz4_flex",
  "lzma-rust2",
+ "m68000",
  "magma",
  "md-5",
  "md4",
+ "mos-6502",
  "num-bigint 0.5.1",
  "num-integer",
  "object",
@@ -2816,6 +2818,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ef1d73c59a56771343712b22ea5615092c612c16ba291c0979e3105dfeec4890"
 
 [[package]]
+name = "m68000"
+version = "0.2.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ae608876c3e5b088c53d7b310dda17bae1b5aa33cb61a5824e7bc730a3f9c7fe"
+
+[[package]]
 name = "magma"
 version = "0.10.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2919,6 +2927,12 @@ dependencies = [
  "rand_core 0.6.4",
  "sha3 0.10.9",
 ]
+
+[[package]]
+name = "mos-6502"
+version = "0.25.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bdae339dd7d77573cf2bfc6f50083c583e9267e1b22ffdc170d8ed3fc05f6e20"
 
 [[package]]
 name = "moxcms"

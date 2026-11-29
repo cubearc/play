@@ -49,7 +49,7 @@ exact source revisions; editing the copied caption leaves the original alone.
 
 ## Add a file
 
-Choose **Add file** and select your own regular file, up to 128 KiB. Play copies
+Choose **Add file** and select your own regular file, up to 180 KiB. Play copies
 its exact bytes into the selected Exploration, leaving the source unchanged.
 Cancelling the chooser adds nothing. Only the filename is retained; importing
 does not grant access to the source folder or adjacent files.

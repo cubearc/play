@@ -34,11 +34,20 @@ fn large_binary_input(operation: &str) -> bool {
     large_ciphertext_output(operation) || matches!(operation, FRODO | MCELIECE)
 }
 
+fn legacy_file_input(operation: &str) -> bool {
+    cube_core::legacy::profiles::OPERATIONS
+        .iter()
+        .any(|profile| profile.id == operation)
+}
+
 fn graph_node_budget(operation: &str) -> Budget {
     let mut limits = budget();
     if large_binary_input(operation) {
         limits.input_bytes =
             CIPHERTEXT_PAIR_BYTES + cube_core::asymmetric::homomorphic::MAX_PARAMETERS;
+    } else if legacy_file_input(operation) {
+        let contract = protocol::contract();
+        limits.input_bytes = contract.file_bytes + contract.pipeline_parameter_bytes;
     }
     if large_ciphertext_output(operation) {
         limits.output_bytes = CIPHERTEXT_BYTES;
@@ -59,14 +68,15 @@ pub(crate) fn graph_output_limit(graph: &crate::graph::Definition) -> usize {
     }
 }
 
-fn large_binary_slot(graph: &crate::graph::Definition, name: &str) -> bool {
-    let mut consumers = graph.nodes.iter().filter(|node| {
+fn slot_consumers<'a>(
+    graph: &'a crate::graph::Definition,
+    name: &'a str,
+) -> impl Iterator<Item = &'a str> {
+    graph.nodes.iter().filter_map(move |node| {
         node.inputs.values().any(
             |source| matches!(source, crate::graph::Source::Input { name: input } if input == name),
-        )
-    });
-    // A source shared with an ordinary operation still has its ordinary bound.
-    consumers.all(|node| large_binary_input(&node.operation))
+        ).then_some(node.operation.as_str())
+    })
 }
 
 #[derive(Default)]
@@ -607,6 +617,8 @@ pub fn validate_pipeline(invocation: &PipelineInvocation) -> Result<()> {
     }
     let mut input_bytes = 0usize;
     let mut profile_bytes = 0usize;
+    let mut legacy_bytes = 0usize;
+    let limits = protocol::contract();
     let mut image_bytes = 0usize;
     for (name, value) in &invocation.inputs {
         let representation = invocation.definition.input_representation(name)?;
@@ -620,10 +632,14 @@ pub fn validate_pipeline(invocation: &PipelineInvocation) -> Result<()> {
                     Representation::Bytes | Representation::ByteArray
                 ) =>
             {
-                let (total, limit) = if large_binary_slot(&invocation.definition, name) {
+                // Shared sources keep the stricter bound when a consumer uses it.
+                let consumers = || slot_consumers(&invocation.definition, name);
+                let (total, limit) = if consumers().all(large_binary_input) {
                     (&mut profile_bytes, CIPHERTEXT_PAIR_BYTES)
+                } else if consumers().all(legacy_file_input) {
+                    (&mut legacy_bytes, limits.file_bytes)
                 } else {
-                    (&mut input_bytes, protocol::contract().input_bytes)
+                    (&mut input_bytes, limits.input_bytes)
                 };
                 if base64.len() > limit.div_ceil(3) * 4 {
                     return Err("input_limit");

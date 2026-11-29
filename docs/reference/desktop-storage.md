@@ -112,7 +112,7 @@ views. No webview, iframe or content-created resource/IPC authority is introduce
 ## File content and previews
 
 File Assets use `kind: file` independently of their extension. Main's native
-chooser copies at most 131072 bytes from one regular file through a bounded,
+chooser copies at most 184320 bytes from one regular file through a bounded,
 read-only handle; special files are refused without a blocking stream read.
 Only the basename enters the domain title; the source path is not stored.
 The internal closed `add_file` command carries `context`, `key`, `title` and
@@ -380,7 +380,7 @@ lengths measure UTF-8 bytes, and historical revisions consume storage.
 | Text Asset, Page source or image caption | 1024 bytes |
 | One Note revision, including reasoning and annotations | 2048 bytes |
 | One imported PNG | 131072 bytes (128 KiB) |
-| One imported file | 131072 bytes (128 KiB) |
+| One imported file | 184320 bytes (180 KiB) |
 | File preview source prefix | 256 bytes (512 hexadecimal characters for binary content) |
 | Asset, Note, Trail hypothesis, Run, node-result and Solution payloads/reservations per Exploration | 4194304 bytes (4 MiB) |
 | Runs per Exploration / Workspace | 64 / 128 |

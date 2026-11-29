@@ -1465,3 +1465,46 @@ fn generated_images_preview_pin_and_reuse_exact_samples_with_retained_origin() {
         );
     }
 }
+
+#[test]
+fn whole_historical_disks_can_be_bound_as_ordinary_file_assets() {
+    let profiles: Value = serde_json::from_str(include_str!(
+        "../../../../cube/crates/cube-core/src/legacy/fixtures.json"
+    ))
+    .unwrap();
+    for operation in ["file.d64.inspect", "file.apple_dos.inspect"] {
+        let fixture = &profiles[operation];
+        let source = fixture["inputs"]["input"]["base64"].as_str().unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let mut manager = Manager::new(root.path().join("private")).unwrap();
+        let context = context(&mut manager, None, "Historical disk");
+        call(
+            &mut manager,
+            json!({"kind":"add_file","context":context,"key":Uuid::new_v4(),"title":"disk","base64":source}),
+        );
+        let initial = view(&mut manager, &context);
+        let trail = &initial["trails"][0];
+        let definition = play_engine::graph::Definition::single(
+            Uuid::new_v4(),
+            operation,
+            1,
+            fixture["parameters"].clone(),
+        )
+        .unwrap();
+        let definition = serde_json::to_value(definition).unwrap();
+        let saved = pipeline(&mut manager, &context, &definition);
+        call(
+            &mut manager,
+            json!({"kind":"save_trail","context":context,"key":Uuid::new_v4(),
+                "trail_id":trail["id"],"expected_revision":trail["revision"],
+                "hypothesis":"Select the original file",
+                "pipeline":{"id":saved["pipelineId"],"revision":saved["revision"]},"bindings":{}}),
+        );
+        let selected = view(&mut manager, &context);
+        let run = execute(
+            &mut manager,
+            &request(&context, &selected["trails"][0], &definition["nodes"][0]),
+        );
+        assert_eq!(run["result"]["outputs"], fixture["outputs"], "{operation}");
+    }
+}

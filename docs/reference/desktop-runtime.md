@@ -554,7 +554,7 @@ connection described in the [terminal guide](../terminal.md).
 ## Local Challenge import boundary
 
 The trusted Electron frame requests a native chooser with only Workspace identity
-and an action key. Main reads one regular file with a 128 KiB limit and sends
+and an action key. Main reads one regular file with a 180 KiB limit and sends
 `import_challenge` to the engine. The renderer cannot provide package bytes or a
 path. The engine parses the closed [package format](challenge-package.md), validates
 content and commits the ordinary notebook entities and provenance together.

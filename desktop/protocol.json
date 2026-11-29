@@ -20,7 +20,7 @@
   "text_bytes": 1024,
   "note_bytes": 2048,
   "image_bytes": 131072,
-  "file_bytes": 131072,
+  "file_bytes": 184320,
   "file_preview_bytes": 256,
   "store_bytes": 16777216,
   "exploration_bytes": 4194304,

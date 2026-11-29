@@ -84,7 +84,11 @@ image representations; immutable File revisions provide exact Base64 bytes or
 numeric byte arrays, including file-source and byte-reader ports. The type choices
 come from Core capabilities, without operation-ID branches.
 Notes are evidence rather than executable inputs. Text and byte inputs share the
-8,192-byte decoded Run budget; image bytes have their separate ceiling.
+8,192-byte decoded Run budget. PNGs have a separate ceiling. File inputs used
+exclusively by the historical media profiles share a 180 KiB decoded budget.
+This admits whole standard D64 and Apple DOS 3.3 images through the normal File
+Asset chooser. The host retains a 16 KiB result budget. Use the Cube SDK or CLI
+for historical requests and results beyond the desktop envelope.
 
 `save_trail.bindings` is a complete map of additional slot names to
 `{asset_id, revision}`. Every extra slot needs a reference. The reserved source
