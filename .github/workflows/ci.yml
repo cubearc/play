@@ -119,10 +119,10 @@ jobs:
       matrix:
         os: [macos-26, macos-26-intel]
     runs-on: ${{ matrix.os }}
-    # Intel preparation, native tests and source journeys took 39m52s before
-    # packaging; the installed-app proof then exhausted the old 45-minute job.
-    # Keep every journey and worker/test deadline within a full-job budget.
-    timeout-minutes: ${{ matrix.os == 'macos-26-intel' && 60 || 45 }}
+    # Intel preparation, native tests and source journeys took 51 minutes
+    # before packaging. Allow the installed application to finish its journeys.
+    # Keep the original test deadlines and worker limits in the full proof.
+    timeout-minutes: ${{ matrix.os == 'macos-26-intel' && 75 || 45 }}
     # Match the compact profile used by Core CI and the local native proof.
     # Rust debug assertions and every runtime/test deadline remain enabled.
     env:
