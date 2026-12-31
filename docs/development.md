@@ -29,7 +29,10 @@ and builds the Rust engine/native helper. `desktop:test` exercises real engine
 protocol, storage/Run behavior and native capability boundaries. `desktop:smoke`
 launches the actual Electron app with temporary private data; `desktop:proof`
 opens it interactively. The macOS helpers use local ad-hoc signatures, without a
-publisher certificate or host policy changes.
+publisher certificate or host policy changes. On Intel Macs the preview builds
+the engine, helpers and Cube CLI with Cargo development optimization level 1
+to reduce catalog startup and per-node processing time. Debug assertions,
+overflow checks and execution limits stay enabled.
 
 ## Validate the Windows terminal
 

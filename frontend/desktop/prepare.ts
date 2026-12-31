@@ -57,9 +57,17 @@ function bundle(
   command("/usr/bin/codesign", ["--verify", "--strict", app]);
 }
 
-command("cargo", [
+// Intel previews load the full catalog and spawn a process per node. Keep
+// debug checks enabled and reduce startup cost within the normal deadlines.
+const previewBuild = [
   "build",
   "--locked",
+  ...(process.platform === "darwin" && process.arch === "x64"
+    ? ["--config", "profile.dev.opt-level=1"]
+    : []),
+];
+command("cargo", [
+  ...previewBuild,
   "-p",
   "play-engine",
   "--example",
@@ -73,8 +81,7 @@ command("cargo", [
   "play-engine",
 ]);
 command("cargo", [
-  "build",
-  "--locked",
+  ...previewBuild,
   "--manifest-path",
   join(root, "../cube/Cargo.toml"),
   "-p",
