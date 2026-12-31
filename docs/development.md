@@ -43,7 +43,7 @@ Runs, cancellation, renderer lease expiry, owner loss and the bundled CLI.
 ```powershell
 node --test --test-concurrency=1 desktop-dist/terminal.test.js
 node --test --test-name-pattern="real Cube CLI scopes" desktop-dist/cli.test.js
-node --test --test-name-pattern="native terminal connects|numeric fields compose" desktop-dist/desktop.e2e.js
+node --test --test-name-pattern="native terminal connects|numeric fields compose|native workspaces persist independent notebooks" desktop-dist/desktop.e2e.js
 ```
 
 For the [standalone preview](installation.md#build-a-standalone-preview-bundle),

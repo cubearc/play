@@ -281,6 +281,8 @@ pub fn run(
         }
     };
     protocol::write_frame(&mut output, &response)?;
+    #[cfg(windows)]
+    play_windows_boundary::recover_staging();
     let mut active = Scheduler::default();
     let result = (|| {
         loop {

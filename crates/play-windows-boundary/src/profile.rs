@@ -1,4 +1,4 @@
-use super::handles::wide;
+use super::{handles::wide, staging::Ticket};
 use std::{io, path::Path, ptr};
 use windows_sys::Win32::{
     Foundation::LocalFree,
@@ -11,11 +11,23 @@ use windows_sys::Win32::{
 
 pub(crate) struct Profile {
     pub sid: PSID,
-    name: Vec<u16>,
+    ticket: Ticket,
 }
 impl Profile {
-    pub fn new() -> io::Result<Self> {
-        let name = wide(format!("CubeArc.Play.{}", uuid::Uuid::new_v4().simple()))?;
+    pub fn new(ticket: Ticket) -> io::Result<Self> {
+        let sid = match Self::allocate(&ticket.name) {
+            Ok(sid) => sid,
+            Err(err) => {
+                // No ownership was transferred, even on a name collision.
+                let _ = ticket.release(|_| Ok(()));
+                return Err(err);
+            }
+        };
+        Ok(Self { sid, ticket })
+    }
+
+    pub(crate) fn allocate(name: &str) -> io::Result<PSID> {
+        let name = wide(name)?;
         let mut sid = ptr::null_mut();
         // SAFETY: nul-terminated owned strings and a live output SID pointer; no capabilities.
         let result = unsafe {
@@ -36,7 +48,7 @@ impl Profile {
         if sid.is_null() {
             return Err(io::Error::other("missing container SID"));
         }
-        Ok(Self { sid, name })
+        Ok(sid)
     }
     pub fn read_execute(&self, path: &Path) -> io::Result<()> {
         let path = wide(path)?;
@@ -106,10 +118,22 @@ impl Profile {
 }
 impl Drop for Profile {
     fn drop(&mut self) {
-        // SAFETY: this freshly created private profile and SID remain owned by this object.
+        let _ = self.ticket.release(delete);
+        // SAFETY: this freshly allocated SID remains owned by this object.
         unsafe {
-            DeleteAppContainerProfile(self.name.as_ptr());
             windows_sys::Win32::Security::FreeSid(self.sid);
         }
     }
+}
+
+pub(crate) fn delete(name: &str) -> io::Result<()> {
+    let name = wide(name)?;
+    // SAFETY: the engine derives this terminated name from a held private lease.
+    let status = unsafe { DeleteAppContainerProfile(name.as_ptr()) };
+    if status < 0 {
+        return Err(io::Error::other(format!(
+            "DeleteAppContainerProfile: HRESULT {status:#x}"
+        )));
+    }
+    Ok(())
 }

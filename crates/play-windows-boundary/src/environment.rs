@@ -13,7 +13,7 @@ impl Drop for Folder {
         }
     }
 }
-fn local_app_data() -> io::Result<Vec<u16>> {
+pub(crate) fn local_app_data() -> io::Result<Vec<u16>> {
     let mut folder = Folder(ptr::null_mut());
     // SAFETY: documented folder ID, current user, live owning output pointer.
     let code =

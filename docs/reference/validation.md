@@ -28,12 +28,17 @@ root, run the following commands in PowerShell.
 ```powershell
 cargo build -p play-engine --example windows-boundary-probe --locked
 cargo build -p play-windows-boundary --example owned-processes --locked
+cargo test -p play-windows-boundary --locked
 cargo test -p play-engine --test windows_native --locked -- --test-threads=1
 ```
 
 Follow [Validate the Windows terminal](../development.md#validate-the-windows-terminal)
 for the CLI, ConPTY and Electron checks. The **Windows contextual CLI and ConPTY**
-job repeats the two Electron journeys against the standalone preview.
+job repeats all three Electron journeys against the standalone preview. The
+boundary tests abandon a real AppContainer and a copy of the test executable
+without running destructors. Recovery must remove the image and permit creation
+of the same profile again. Separate tests keep another lease active, retry busy
+profiles and preserve unrecognized files.
 
 The Rust suite checks explicit Workspace/Exploration ownership, independent
 notebooks, immutable Assets/Notes/Pipelines/Runs, ordered and grouped Blocks,

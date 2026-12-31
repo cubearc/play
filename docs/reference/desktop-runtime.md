@@ -400,9 +400,17 @@ Actual Windows probes cover private file/network/descendant denial, source paths
 with spaces/Unicode and more than 260 characters, private-commit exhaustion,
 supervised CPU termination, independent worker pipe closure and kernel process
 cleanup after abrupt owner death. The terminal probe repeats file, network and
-child-process denial with an attached console. External Windows CLI attachment,
-installer/update lifecycle and recovery of orphaned profiles and staged images
-after a crash remain separate from these checks.
+child-process denial with an attached console. External Windows CLI attachment and
+installer/update lifecycle remain separate from these checks.
+
+After an engine crash, reopen Play to retry cleanup. The engine records each
+profile slot before creation under the current user's OS-resolved local app
+data directory in `CubeArc.Play.Hosts`. The worker receives read and execute
+access only to its staged image. An exclusive OS file lock protects each image
+through its last child. On startup the engine skips live owners, derives profile
+names from registered image IDs and bounded slots, and removes only known
+artifacts. Busy entries stay registered for the next start. Play never sweeps
+shared temporary directories or guesses ownership of files left by older builds.
 
 ## Private data and Cloud handoff
 

@@ -2,6 +2,7 @@ use super::{
     console::Console,
     handles::{checked, owned, raw, wide},
     profile::Profile,
+    staging::{Lease, SLOTS},
 };
 use std::{
     ffi::OsStr,
@@ -14,7 +15,7 @@ use std::{
     ptr,
     sync::Arc,
 };
-use tempfile::TempDir;
+
 use windows_sys::Win32::{
     Foundation::*,
     Security::{SECURITY_ATTRIBUTES, SECURITY_CAPABILITIES},
@@ -169,22 +170,34 @@ fn command_line(executable: &Path, args: &[impl AsRef<OsStr>]) -> io::Result<Vec
     Ok(text)
 }
 
+struct Image(Lease);
+impl Image {
+    fn path(&self) -> PathBuf {
+        self.0.image()
+    }
+}
+
+impl Drop for Image {
+    fn drop(&mut self) {
+        let _ = self.0.clean(&super::profile::delete);
+    }
+}
+
 /// An immutable staged executable, with bounded SID ACL growth and no retained task data.
 pub struct Executable {
     source: PathBuf,
-    image: Arc<TempDir>,
+    image: Arc<Image>,
     launches: usize,
 }
-fn image(source: &Path) -> io::Result<Arc<TempDir>> {
+fn image(source: &Path) -> io::Result<Arc<Image>> {
     if !source.is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidInput,
             "regular executable required",
         ));
     }
-    let image = tempfile::Builder::new()
-        .prefix("cube-play-image-")
-        .tempdir()?;
+    let image = Image(Lease::create(&super::staging_root()?)?);
+    std::fs::create_dir(image.path())?;
     std::fs::copy(source, image.path().join("play-helper.exe"))?;
     Ok(Arc::new(image))
 }
@@ -206,14 +219,14 @@ impl Executable {
         console: Option<&Console>,
     ) -> io::Result<Child> {
         limits.validate()?;
-        if self.launches == 32 {
+        if self.launches == SLOTS {
             self.image = image(&self.source)?;
             self.launches = 0;
         }
         // Count failed attempts too: every attempted SID grant consumes the bounded image lifetime.
         self.launches += 1;
-        let profile = Profile::new()?;
-        profile.read_execute(self.image.path())?;
+        let profile = Profile::new(self.image.0.reserve(self.launches)?)?;
+        profile.read_execute(&self.image.path())?;
         profile.read_execute(&self.image.path().join("play-helper.exe"))?;
         Child::launch(self.image.clone(), profile, args, limits, console)
     }
@@ -227,7 +240,7 @@ pub struct Child {
     monitor: Option<super::monitor::Monitor>,
     job: OwnedHandle,
     _profile: Profile,
-    _image: Arc<TempDir>,
+    _image: Arc<Image>,
 }
 impl Child {
     pub fn spawn(
@@ -244,7 +257,7 @@ impl Child {
         Executable::new(executable)?.start(&["--terminal-worker"], limits, Some(console))
     }
     fn launch(
-        image: Arc<TempDir>,
+        image: Arc<Image>,
         profile: Profile,
         args: &[impl AsRef<OsStr>],
         limits: Limits,

@@ -345,6 +345,7 @@ jobs:
           cache-dependency-path: play/frontend/package-lock.json
       - run: cargo build -p play-engine --example windows-boundary-probe --locked
       - run: cargo build -p play-windows-boundary --example owned-processes --locked
+      - run: cargo test -p play-windows-boundary --locked
       - run: cargo test -p play-engine --test windows_native --locked -- --test-threads=1
       - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
       - run: npm ci --prefix frontend
@@ -357,13 +358,13 @@ jobs:
           node --test --test-name-pattern="real Cube CLI scopes" desktop-dist/cli.test.js
       - name: Verify the Windows source preview
         working-directory: play/frontend
-        run: node --test --test-name-pattern="native terminal connects|numeric fields compose" desktop-dist/desktop.e2e.js
+        run: node --test --test-name-pattern="native terminal connects|numeric fields compose|native workspaces persist independent notebooks" desktop-dist/desktop.e2e.js
       - run: npm run desktop:package --prefix frontend
       - name: Verify the packaged contextual terminal and saved graph
         working-directory: play/frontend
         run: |
           $env:PLAY_PACKAGED_EXECUTABLE = (Resolve-Path 'desktop-packages/Cube Play-win32-x64/cube-play.exe').Path
-          node --test --test-name-pattern="native terminal connects|numeric fields compose" desktop-dist/desktop.e2e.js
+          node --test --test-name-pattern="native terminal connects|numeric fields compose|native workspaces persist independent notebooks" desktop-dist/desktop.e2e.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
