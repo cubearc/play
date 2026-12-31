@@ -80,6 +80,7 @@ try {
     JSON.stringify(
       {
         name: "cubearc-play-preview",
+        author: "CubeArc",
         version: metadata.version,
         productName: "Cube Play",
         type: "module",

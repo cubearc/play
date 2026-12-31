@@ -5,6 +5,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
+import { externalTerminalAvailable } from "./attachment-contract.ts";
 import { type CliIntent, cliIntent } from "./cli-contract.ts";
 import { contract } from "./contract.ts";
 import { parseJson, stringifyJson } from "./json-codec.ts";
@@ -32,7 +33,7 @@ export class Attachment {
     selection: RunRequest | null,
     dispatch: (intent: CliIntent) => Promise<unknown>,
   ): Promise<Attachment> {
-    if (process.platform === "win32")
+    if (!externalTerminalAvailable(process.platform))
       throw new Error("attachment_policy_unavailable");
     parseContext(context);
     if (selection) {

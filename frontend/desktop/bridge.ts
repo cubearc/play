@@ -17,6 +17,7 @@ export interface PlayBridge {
     value: import("./export-contract.ts").ExportIntent,
   ) => Promise<import("./export-contract.ts").ExportReceipt | null>;
   location: () => Promise<import("./open-intent.ts").OpenIntent | null>;
+  readonly externalTerminalAvailable: boolean;
   attachment: (
     value: import("./attachment-contract.ts").AttachmentIntent,
   ) => Promise<import("./attachment-contract.ts").AttachmentView | null>;

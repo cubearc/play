@@ -1,4 +1,5 @@
 use super::{
+    console::Console,
     handles::{checked, owned, raw, wide},
     profile::Profile,
 };
@@ -46,11 +47,11 @@ struct Attributes {
     initialized: bool,
 }
 impl Attributes {
-    fn new() -> io::Result<Self> {
+    fn new(count: u32) -> io::Result<Self> {
         let mut bytes = 0;
         // SAFETY: the first call asks Win32 for the exact buffer size.
         unsafe {
-            InitializeProcThreadAttributeList(ptr::null_mut(), 2, 0, &mut bytes);
+            InitializeProcThreadAttributeList(ptr::null_mut(), count, 0, &mut bytes);
         }
         if bytes == 0 || bytes > 65536 {
             return Err(io::Error::other("invalid attribute size"));
@@ -60,7 +61,9 @@ impl Attributes {
             initialized: false,
         };
         // SAFETY: the aligned buffer has the requested size and remains owned by Self.
-        checked(unsafe { InitializeProcThreadAttributeList(result.pointer(), 2, 0, &mut bytes) })?;
+        checked(unsafe {
+            InitializeProcThreadAttributeList(result.pointer(), count, 0, &mut bytes)
+        })?;
         result.initialized = true;
         Ok(result)
     }
@@ -93,14 +96,14 @@ impl Drop for Attributes {
         }
     }
 }
-fn pipe() -> io::Result<(OwnedHandle, OwnedHandle)> {
+pub(crate) fn pipe(inherit: bool) -> io::Result<(OwnedHandle, OwnedHandle)> {
     let (mut read, mut write) = (ptr::null_mut(), ptr::null_mut());
     let sa = SECURITY_ATTRIBUTES {
         nLength: size_of::<SECURITY_ATTRIBUTES>() as u32,
         lpSecurityDescriptor: ptr::null_mut(),
-        bInheritHandle: 1,
+        bInheritHandle: inherit.into(),
     };
-    // SAFETY: valid output pointers and explicit inheritable pipe attributes.
+    // SAFETY: valid output pointers and explicit inheritance policy.
     checked(unsafe { CreatePipe(&mut read, &mut write, &sa, 0) })?;
     Ok((owned(read)?, owned(write)?))
 }
@@ -194,6 +197,14 @@ impl Executable {
         })
     }
     pub fn spawn(&mut self, args: &[impl AsRef<OsStr>], limits: Limits) -> io::Result<Child> {
+        self.start(args, limits, None)
+    }
+    fn start(
+        &mut self,
+        args: &[impl AsRef<OsStr>],
+        limits: Limits,
+        console: Option<&Console>,
+    ) -> io::Result<Child> {
         limits.validate()?;
         if self.launches == 32 {
             self.image = image(&self.source)?;
@@ -204,7 +215,7 @@ impl Executable {
         let profile = Profile::new()?;
         profile.read_execute(self.image.path())?;
         profile.read_execute(&self.image.path().join("play-helper.exe"))?;
-        Child::launch(self.image.clone(), profile, args, limits)
+        Child::launch(self.image.clone(), profile, args, limits, console)
     }
 }
 
@@ -227,16 +238,22 @@ impl Child {
         limits.validate()?;
         Executable::new(executable)?.spawn(args, limits)
     }
+    /// Launch the fixed interactive helper with the same token, job and two
+    /// private handles as a worker. Only the interactive wall budget differs.
+    pub fn terminal(executable: &Path, limits: Limits, console: &Console) -> io::Result<Self> {
+        Executable::new(executable)?.start(&["--terminal-worker"], limits, Some(console))
+    }
     fn launch(
         image: Arc<TempDir>,
         profile: Profile,
         args: &[impl AsRef<OsStr>],
         limits: Limits,
+        console: Option<&Console>,
     ) -> io::Result<Self> {
         let binary = image.path().join("play-helper.exe");
         let job = job(limits)?;
-        let (input_read, input_write) = pipe()?;
-        let (output_read, output_write) = pipe()?;
+        let (input_read, input_write) = pipe(true)?;
+        let (output_read, output_write) = pipe(true)?;
         // SAFETY: parent-only ends cannot leak into the child or sibling launches.
         unsafe {
             checked(SetHandleInformation(
@@ -257,7 +274,10 @@ impl Child {
             CapabilityCount: 0,
             Reserved: 0,
         };
-        let mut attributes = Attributes::new()?;
+        let mut attributes = Attributes::new(if console.is_some() { 3 } else { 2 })?;
+        if let Some(console) = console {
+            console.attach(attributes.pointer())?;
+        }
         attributes.set(
             PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES as usize,
             &mut capabilities,
@@ -288,7 +308,11 @@ impl Child {
                 1,
                 EXTENDED_STARTUPINFO_PRESENT
                     | CREATE_SUSPENDED
-                    | CREATE_NO_WINDOW
+                    | if console.is_some() {
+                        0
+                    } else {
+                        CREATE_NO_WINDOW
+                    }
                     | CREATE_UNICODE_ENVIRONMENT,
                 env.as_ptr().cast(),
                 cwd.as_ptr(),
@@ -314,7 +338,14 @@ impl Child {
         child.monitor = Some(super::monitor::Monitor::new(
             &child.process,
             &child.job,
-            limits,
+            if console.is_some() {
+                Limits {
+                    wall_ms: 300_000,
+                    ..limits
+                }
+            } else {
+                limits
+            },
         )?);
         // SAFETY: the sole primary thread belongs to the contained suspended process.
         if unsafe { ResumeThread(raw(&thread)) } == u32::MAX {

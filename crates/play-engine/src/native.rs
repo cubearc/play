@@ -107,7 +107,7 @@ mod tests {
 }
 
 #[cfg(windows)]
-fn windows_limits() -> play_windows_boundary::Limits {
+pub(crate) fn windows_limits() -> play_windows_boundary::Limits {
     let contract = crate::protocol::contract();
     play_windows_boundary::Limits {
         private_memory_bytes: contract.private_commit_bytes as usize,

@@ -126,6 +126,18 @@ if (process.platform === "linux" && files.worker && files.terminal) {
   ])
     cpSync(join(root, "target/debug/examples", name), join(output, name));
 }
+if (process.platform === "win32") {
+  command("cargo", [
+    "build",
+    "--locked",
+    "-p",
+    "play-windows-boundary",
+    "--example",
+    "owned-processes",
+  ]);
+  for (const probe of ["owned-processes.exe", "native-supervision-probe.exe"])
+    cpSync(join(root, "target/debug/examples", probe), join(output, probe));
+}
 const manifest = Object.fromEntries(
   Object.entries(files).map(([key, name]) => [
     key,

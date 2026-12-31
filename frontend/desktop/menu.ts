@@ -1,4 +1,5 @@
 import type { MenuItemConstructorOptions } from "electron";
+import { externalTerminalAvailable } from "./attachment-contract.ts";
 
 export interface MenuActions {
   newWindow: () => void;
@@ -21,7 +22,14 @@ export function menuTemplate(
           click: actions.newWindow,
         },
         { label: "Copy Workspace Link", click: actions.copyLink },
-        { label: "Disconnect External Terminals", click: actions.disconnect },
+        ...(externalTerminalAvailable(platform)
+          ? [
+              {
+                label: "Disconnect External Terminals",
+                click: actions.disconnect,
+              },
+            ]
+          : []),
         {
           label: "Open Folder…",
           accelerator: "CmdOrCtrl+O",

@@ -39,7 +39,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: cubearc/cube
-          ref: e16bcaf91e891dd9082683aa6bdca182d461ceb4
+          ref: e510ae3af1b762d909bba3b84c71c1770eb3d74f
           path: cube
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
@@ -65,7 +65,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: cubearc/cube
-          ref: e16bcaf91e891dd9082683aa6bdca182d461ceb4
+          ref: e510ae3af1b762d909bba3b84c71c1770eb3d74f
           path: cube
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
@@ -138,7 +138,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: cubearc/cube
-          ref: e16bcaf91e891dd9082683aa6bdca182d461ceb4
+          ref: e510ae3af1b762d909bba3b84c71c1770eb3d74f
           path: cube
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
@@ -200,7 +200,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           repository: cubearc/cube
-          ref: e16bcaf91e891dd9082683aa6bdca182d461ceb4
+          ref: e510ae3af1b762d909bba3b84c71c1770eb3d74f
           persist-credentials: false
           path: cube
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
@@ -264,7 +264,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: cubearc/cube
-          ref: e16bcaf91e891dd9082683aa6bdca182d461ceb4
+          ref: e510ae3af1b762d909bba3b84c71c1770eb3d74f
           path: cube
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
@@ -309,4 +309,66 @@ jobs:
         with:
           name: windows-operation-conformance
           path: play/frontend/playwright-report/native-operation-conformance.json
+          if-no-files-found: warn
+
+  windows-terminal:
+    name: Windows contextual CLI and ConPTY
+    runs-on: windows-latest
+    timeout-minutes: 45
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_PROFILE_TEST_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: play
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: cubearc/cube
+          ref: e510ae3af1b762d909bba3b84c71c1770eb3d74f
+          path: cube
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: |
+            play -> target
+            cube -> target
+          key: windows-terminal
+          cache-on-failure: true
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: play/frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: play/frontend/package-lock.json
+      - run: cargo build -p play-engine --example windows-boundary-probe --locked
+      - run: cargo build -p play-windows-boundary --example owned-processes --locked
+      - run: cargo test -p play-engine --test windows_native --locked -- --test-threads=1
+      - run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+      - run: npm ci --prefix frontend
+      - run: npm run build --prefix frontend
+      - name: Test inherited CLI pipes, ConPTY and owner loss
+        working-directory: play/frontend
+        run: |
+          node --test --test-concurrency=1 desktop-dist/terminal.test.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          node --test --test-name-pattern="real Cube CLI scopes" desktop-dist/cli.test.js
+      - name: Verify the Windows source preview
+        working-directory: play/frontend
+        run: node --test --test-name-pattern="native terminal connects|numeric fields compose" desktop-dist/desktop.e2e.js
+      - run: npm run desktop:package --prefix frontend
+      - name: Verify the packaged contextual terminal and saved graph
+        working-directory: play/frontend
+        run: |
+          $env:PLAY_PACKAGED_EXECUTABLE = (Resolve-Path 'desktop-packages/Cube Play-win32-x64/cube-play.exe').Path
+          node --test --test-name-pattern="native terminal connects|numeric fields compose" desktop-dist/desktop.e2e.js
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: always()
+        with:
+          name: windows-terminal-proof
+          path: |
+            play/frontend/playwright-report/*.png
+            play/frontend/desktop-packages/Cube Play-win32-x64/resources/app/package-proof.json
           if-no-files-found: warn

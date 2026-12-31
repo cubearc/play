@@ -1,5 +1,8 @@
 import { contextBridge, ipcRenderer } from "electron";
-import { attachmentIntent } from "./attachment-contract.ts";
+import {
+  attachmentIntent,
+  externalTerminalAvailable,
+} from "./attachment-contract.ts";
 import type { PlayBridge } from "./bridge.ts";
 import { cliIntent } from "./cli-contract.ts";
 import { exportIntent } from "./export-contract.ts";
@@ -19,6 +22,7 @@ if (process.isMainFrame) {
     exportSelection: (value: unknown) =>
       ipcRenderer.invoke("play:export", exportIntent(value)),
     location: () => ipcRenderer.invoke("play:location"),
+    externalTerminalAvailable: externalTerminalAvailable(process.platform),
     attachment: (value: unknown) =>
       ipcRenderer.invoke("play:attachment", attachmentIntent(value)),
     terminal: (value: unknown) =>

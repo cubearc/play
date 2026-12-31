@@ -143,6 +143,25 @@ fn appcontainer_denies_private_files_network_and_children_without_changing_sourc
         listener.local_addr().unwrap().port().to_string().into(),
     ];
     let child = play_windows_boundary::Child::spawn(&probe(), &args, limits()).unwrap();
+    verify_denials(child);
+    let (console, _input, mut screen) = play_windows_boundary::Console::open(90, 20).unwrap();
+    thread::spawn(move || std::io::copy(&mut screen, &mut std::io::sink()).unwrap_or_default());
+    let mut terminal =
+        play_windows_boundary::Child::terminal(&probe(), limits(), &console).unwrap();
+    writeln!(
+        terminal.stdin.take().unwrap(),
+        "{}",
+        json!([secret, listener.local_addr().unwrap().port()])
+    )
+    .unwrap();
+    verify_denials(terminal);
+    assert_eq!(
+        std::fs::read_to_string(secret).unwrap(),
+        "original private evidence"
+    );
+}
+
+fn verify_denials(child: play_windows_boundary::Child) {
     let (status, text) = output(child);
     assert!(status.success(), "{text}");
     let value: Value = serde_json::from_str(&text).unwrap();
@@ -156,10 +175,6 @@ fn appcontainer_denies_private_files_network_and_children_without_changing_sourc
     ] {
         assert_eq!(value[key], true, "{key}: {value}");
     }
-    assert_eq!(
-        std::fs::read_to_string(secret).unwrap(),
-        "original private evidence"
-    );
 }
 #[test]
 fn windows_job_rejects_excess_private_commit() {
@@ -176,13 +191,15 @@ fn windows_supervision_stops_cpu_loops() {
 }
 #[test]
 fn launching_a_worker_without_the_native_launcher_refuses_before_reading_input() {
-    let output = Command::new(env!("CARGO_BIN_EXE_play-engine"))
-        .arg("--worker")
-        .stdin(Stdio::null())
-        .output()
-        .unwrap();
-    assert!(!output.status.success());
-    assert!(String::from_utf8_lossy(&output.stderr).contains("native_policy_unavailable"));
+    for mode in ["--worker", "--terminal-worker"] {
+        let output = Command::new(env!("CARGO_BIN_EXE_play-engine"))
+            .arg(mode)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        assert!(String::from_utf8_lossy(&output.stderr).contains("native_policy_unavailable"));
+    }
 }
 
 struct HostProcess(std::process::Child);

@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { Cli } from "./cli.ts";
 import { contract } from "./contract.ts";
 import { Engine } from "./engine.ts";
+import { nativeFiles } from "./native-files.ts";
 import type {
   ExplorationView,
   MutationResult,
@@ -19,15 +20,17 @@ const binary = (name: string) => fileURLToPath(new URL(name, native));
 test("real Cube CLI scopes reads and shares idempotent Run admission and cancellation", async () => {
   const root = await mkdtemp(join(tmpdir(), "play-cli-"));
   const engine = await Engine.connect(
-    binary("play-engine"),
+    binary(nativeFiles().engine),
     process.platform === "darwin"
       ? binary("SupervisionProbe.app/Contents/MacOS/play-engine")
-      : process.platform === "linux"
-        ? binary("native-supervision-probe")
-        : undefined,
+      : binary(
+          process.platform === "win32"
+            ? "native-supervision-probe.exe"
+            : "native-supervision-probe",
+        ),
     root,
   );
-  const cli = new Cli(binary("cube"), engine);
+  const cli = new Cli(binary(nativeFiles().cli), engine);
   try {
     const w = (await engine.workspace({
       kind: "create",
@@ -83,7 +86,7 @@ test("real Cube CLI scopes reads and shares idempotent Run admission and cancell
       /workspace_mismatch/,
     );
     assert.deepEqual(await cli.execute(intent), block.asset);
-    if (["darwin", "linux"].includes(process.platform)) {
+    if (["darwin", "linux", "win32"].includes(process.platform)) {
       const trail = v.trails.find((t) => t.source.id === block.asset.id);
       assert.ok(trail?.pipeline);
       const request = {

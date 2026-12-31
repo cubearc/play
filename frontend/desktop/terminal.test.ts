@@ -8,6 +8,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 import { Engine } from "./engine.ts";
 import { nativeFiles } from "./native-files.ts";
 import { type TerminalIntent, terminalIntent } from "./terminal-contract.ts";
@@ -21,12 +22,12 @@ import type {
 const binary = (name: string) =>
   fileURLToPath(new URL(`../desktop-native/${name}`, import.meta.url));
 test("real contextual PTY resizes, resolves Assets and executes the same pinned Pipeline", {
-  skip: !["darwin", "linux"].includes(process.platform),
+  skip: !["darwin", "linux", "win32"].includes(process.platform),
   timeout: 20000,
 }, async () => {
   const root = await mkdtemp(join(tmpdir(), "play-pty-"));
   const engine = await Engine.connect(
-    binary("play-engine"),
+    binary(nativeFiles().engine),
     binary(nativeFiles().worker ?? "unavailable"),
     root,
     binary(nativeFiles().terminal ?? "unavailable"),
@@ -39,7 +40,9 @@ test("real contextual PTY resizes, resolves Assets and executes the same pinned 
   };
   const call = async (command: TerminalIntent) => {
     const view = await engine.terminal(command);
-    transcript += Buffer.from(view.output, "base64").toString("utf8");
+    transcript = stripVTControlCharacters(
+      transcript + Buffer.from(view.output, "base64").toString("utf8"),
+    );
     if (view.run_id) runId = view.run_id;
     return view;
   };
@@ -213,16 +216,18 @@ async function fixture(engine: Engine) {
 }
 
 test("terminal cancellation, lost renderer lease and killed owner reap only owned processes", {
-  skip: !["darwin", "linux"].includes(process.platform),
+  skip: !["darwin", "linux", "win32"].includes(process.platform),
   timeout: 25000,
 }, async () => {
   const root = await mkdtemp(join(tmpdir(), "play-pty-lifetime-"));
   const engine = await Engine.connect(
-    binary("play-engine"),
+    binary(nativeFiles().engine),
     binary(
       process.platform === "darwin"
         ? "SupervisionProbe.app/Contents/MacOS/play-engine"
-        : "native-supervision-probe",
+        : process.platform === "win32"
+          ? "native-supervision-probe.exe"
+          : "native-supervision-probe",
     ),
     root,
     binary(nativeFiles().terminal ?? "unavailable"),
@@ -233,28 +238,50 @@ test("terminal cancellation, lost renderer lease and killed owner reap only owne
     { stdio: "ignore" },
   );
   const unrelatedExit = once(unrelated, "exit");
-  const processes = () => {
-    const result = spawnSync("/bin/ps", ["-axo", "pid=,ppid=,command="], {
-      encoding: "utf8",
-    });
-    assert.equal(result.status, 0, result.stderr);
-    return result.stdout
+  // Observe the exact engine owned by this fixture, even if another app is open.
+  const owner = Reflect.get(
+    engine,
+    "child",
+  ) as import("node:child_process").ChildProcess;
+  assert.ok(owner.pid);
+  const parent = owner.pid;
+  const children = (): number[] => {
+    const windows = process.platform === "win32";
+    const listing = spawnSync(
+      windows ? binary("owned-processes.exe") : "/bin/ps",
+      windows ? [String(parent)] : ["-axo", "pid=,ppid="],
+      { encoding: "utf8" },
+    );
+    assert.equal(listing.status, 0, listing.stderr);
+    if (windows) {
+      const ids: unknown = JSON.parse(listing.stdout);
+      assert.ok(
+        Array.isArray(ids) &&
+          ids.every((id) => Number.isSafeInteger(id) && id > 0),
+      );
+      return ids;
+    }
+    return listing.stdout
       .trim()
       .split("\n")
-      .map((line) => {
-        const [pid, parent, ...args] = line.trim().split(/\s+/);
-        return {
-          pid: Number(pid),
-          parent: Number(parent),
-          command: args.join(" "),
-        };
+      .flatMap((line) => {
+        const [pid, ppid] = line.trim().split(/\s+/).map(Number);
+        return ppid === parent && pid ? [pid] : [];
       });
   };
-  const gone = async (pid: number) => {
+  const gone = async (pids: number[]) => {
     const deadline = Date.now() + 2000;
-    while (Date.now() < deadline && processes().some((p) => p.pid === pid))
-      await delay(20);
-    assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+    for (const pid of pids) {
+      while (Date.now() < deadline) {
+        try {
+          process.kill(pid, 0);
+        } catch {
+          break;
+        }
+        await delay(20);
+      }
+      assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+    }
   };
   try {
     const { context, selection } = await fixture(engine);
@@ -266,6 +293,15 @@ test("terminal cancellation, lost renderer lease and killed owner reap only owne
         columns: 80,
         rows: 24,
       });
+    // Windows can start console hosts alongside the helper. Track every new
+    // direct child of this engine, excluding only those present before open.
+    const baseline = new Set(children());
+    const sessionChildren = () => {
+      const ids = children().filter((pid) => !baseline.has(pid));
+      assert.ok(ids.length > 0, "expected a live terminal process");
+      if (process.platform !== "win32") assert.equal(ids.length, 1);
+      return ids;
+    };
     let session = await open();
     const read = () =>
       engine.terminal({ kind: "read", context, session_id: session.id });
@@ -276,6 +312,19 @@ test("terminal cancellation, lost renderer lease and killed owner reap only owne
         session_id: session.id,
         input,
       });
+    const ready = async () => {
+      let text = "";
+      for (let n = 0; n < 100; n++) {
+        const status = await read();
+        assert.equal(status.state, "open", status.code ?? "terminal closed");
+        text += Buffer.from(status.output, "base64").toString("utf8");
+        if (stripVTControlCharacters(text).includes("cube play> ")) return;
+        await delay(10);
+      }
+      assert.fail("terminal prompt unavailable");
+    };
+    await ready();
+    const leased = sessionChildren();
     await write("selected\r");
     let runId: string | null = null;
     for (let n = 0; n < 100 && !runId; n++) {
@@ -299,28 +348,19 @@ test("terminal cancellation, lost renderer lease and killed owner reap only owne
     }
     assert.equal((await detail()).status, "cancelled");
     assert.equal((await detail()).result?.outputs, undefined);
-    const owner = processes().find((p) =>
-      p.command.includes(`--data-root ${root}`),
-    );
-    assert.ok(owner);
-    const child = () => {
-      const children = processes().filter((p) => p.parent === owner.pid);
-      assert.equal(children.length, 1);
-      const pid = children[0]?.pid;
-      assert.ok(pid);
-      return pid;
-    };
-    const leased = child();
+    // Cancellation ends the operation worker and keeps the terminal alive.
+    const afterCancel = sessionChildren();
+    for (const pid of leased) assert.ok(afterCancel.includes(pid));
     // Stop polling to model a destroyed renderer; engine enforces its own lease.
     await delay(10500);
     const timedOut = await read();
     assert.equal(timedOut.state, "closed");
     assert.equal(timedOut.code, "terminal_timeout");
-    await gone(leased);
+    await gone(afterCancel);
     session = await open();
-    await delay(60);
-    const killed = child();
-    process.kill(owner.pid, "SIGKILL");
+    await ready();
+    const killed = sessionChildren();
+    owner.kill("SIGKILL");
     await gone(killed);
     assert.doesNotThrow(() => process.kill(unrelated.pid as number, 0));
   } finally {

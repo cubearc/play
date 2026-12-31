@@ -29,6 +29,7 @@ declare global {
   }
 }
 
+import { externalTerminalAvailable } from "./attachment-contract.ts";
 import type {} from "./bridge.ts";
 import { captureBeforeClose } from "./coverage.ts";
 import { nativeFiles } from "./native-files.ts";
@@ -56,7 +57,7 @@ const electron = {
     let launchOptions = options;
     if (executable) {
       const [entry, ...args] = options?.args ?? [];
-      assert.ok(entry?.endsWith("/main.js"));
+      assert.ok(entry?.endsWith(join("desktop-dist", "main.js")));
       assert.ok(
         entry === main || fixtureExecutable,
         "Staged app requires its own packaged fixture",
@@ -136,7 +137,7 @@ const electron = {
   },
 };
 
-const nativeWorkers = ["darwin", "linux"].includes(process.platform);
+const nativeWorkers = ["darwin", "linux", "win32"].includes(process.platform);
 
 test("native terminal connects on supported platforms and refuses unavailable policies", {
   timeout: 90000,
@@ -206,7 +207,7 @@ test("native terminal connects on supported platforms and refuses unavailable po
     });
     if (!nativeWorkers) {
       await expect(panel.getByRole("status")).toHaveText("Unavailable");
-      await expect(panel.getByRole("alert")).toContainText("requires macOS");
+      await expect(panel.getByRole("alert")).toContainText("native isolation");
       await expect(
         panel.getByRole("button", { name: "Insert selected Run", exact: true }),
       ).toBeDisabled();
@@ -214,6 +215,9 @@ test("native terminal connects on supported platforms and refuses unavailable po
       return;
     }
     await expect(panel.getByRole("status")).toHaveText("Connected");
+    await expect(
+      panel.getByRole("button", { name: "Use external terminal", exact: true }),
+    ).toHaveCount(process.platform === "win32" ? 0 : 1);
     const input = panel.locator(".xterm-helper-textarea");
     await input.pressSequentially("size");
     await input.press("Enter");
@@ -809,7 +813,22 @@ test("numeric fields compose exact image facts and caption values with retained 
       .getByRole("button", { name: "Create Pipeline", exact: true })
       .click();
     await expect(editor).toBeHidden();
+    // Observe the input nodes before checking the final Add. Each node
+    // runs in a separate restricted process and has its own deadline.
+    const inputEvidence = async (previous?: string) => {
+      await expect
+        .poll(async () => {
+          const { detail } = await latestRun(page, "composition.png");
+          if (detail.id === previous) return 0;
+          return detail.attempts.filter((a) => a.status === "completed").length;
+        })
+        .toBeGreaterThanOrEqual(3);
+    };
     await canvas.getByRole("button", { name: "Run cell", exact: true }).click();
+    if (nativeWorkers) {
+      await expect(canvas).toContainText("Saved Run & input evidence");
+      await inputEvidence();
+    }
     await expect(
       canvas.getByRole("region", { name: "Cell result" }),
     ).toContainText(nativeWorkers ? "output: 8" : "Execution rejected");
@@ -837,6 +856,7 @@ test("numeric fields compose exact image facts and caption values with retained 
         async () => (await latestRun(page, "composition.png")).detail.caller,
       )
       .toBe("cli");
+    await inputEvidence(original.detail.id);
     await expect
       .poll(async () => {
         const { detail } = await latestRun(page, "composition.png");
@@ -929,6 +949,7 @@ test("numeric fields compose exact image facts and caption values with retained 
       .click();
     await expect(editor).toBeHidden();
     await canvas.getByRole("button", { name: "Run cell", exact: true }).click();
+    await inputEvidence(cliRun.detail.id);
     await expect(
       canvas.getByRole("region", { name: "Cell result" }),
     ).toContainText("integer exceeds the exact range");
@@ -5464,7 +5485,8 @@ test("archive frees an active slot while retained evidence and restore limits st
 });
 
 test("native notebook queues another cell without disabling unrelated Trails", {
-  skip: !nativeWorkers,
+  // This fixture substitutes a separately staged Unix worker executable.
+  skip: process.platform !== "darwin" && process.platform !== "linux",
   timeout: 60000,
 }, async () => {
   // Stage a task-owned application with the platform supervision helper. The
@@ -6867,7 +6889,7 @@ test("an unsupported OS package creates no partial Workspace", {
 
 test("source folders, OS image opens and external CLI retain the selected local context", {
   timeout: 90000,
-  skip: !nativeWorkers,
+  skip: !externalTerminalAvailable(process.platform),
 }, async () => {
   const profile = await mkdtemp(join(tmpdir(), "play-open-context-"));
   const source = join(profile, "Puzzle sources");
@@ -7049,7 +7071,7 @@ test("source folders, OS image opens and external CLI retain the selected local 
 
 test("the last window can close while external context survives and native opens restore the notebook", {
   timeout: 90000,
-  skip: !nativeWorkers,
+  skip: !externalTerminalAvailable(process.platform),
 }, async () => {
   const profile = await mkdtemp(join(tmpdir(), "play-window-resume-"));
   const source = join(profile, "Retained notebook");
@@ -7186,7 +7208,7 @@ test("the last window can close while external context survives and native opens
 
 test("a Workspace handover refuses the prior window context before another Stage is selected", {
   timeout: 90000,
-  skip: !nativeWorkers,
+  skip: !externalTerminalAvailable(process.platform),
 }, async () => {
   const profile = await mkdtemp(join(tmpdir(), "play-handover-context-"));
   const application = await electron.launch({

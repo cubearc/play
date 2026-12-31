@@ -17,6 +17,10 @@ export function nativeFiles(): NativeFiles {
     files.worker = "Worker.app/Contents/MacOS/play-engine";
     files.terminal = "Terminal.app/Contents/MacOS/play-engine";
     files.terminal_cli = "Terminal.app/Contents/MacOS/cube";
+  } else if (process.platform === "win32") {
+    // The engine stages a separate AppContainer process for each role.
+    files.worker = files.engine;
+    files.terminal = files.engine;
   } else if (process.platform === "linux") {
     // The same verified binary starts a separate, restricted worker process.
     files.worker = "play-worker";

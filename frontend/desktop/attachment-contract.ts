@@ -5,6 +5,10 @@ import {
   type RunRequest,
   runRequest,
 } from "./workspace-contract.ts";
+export function externalTerminalAvailable(platform: NodeJS.Platform): boolean {
+  return platform === "darwin" || platform === "linux";
+}
+
 export type AttachmentIntent =
   | { kind: "open"; context: Context; selection: RunRequest | null }
   | { kind: "close"; id: string };

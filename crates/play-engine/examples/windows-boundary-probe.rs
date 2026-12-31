@@ -31,6 +31,19 @@ fn main() {
         return;
     }
     play_engine::native::restrict().expect("AppContainer and bounded job are required");
+    // Exercise the same restricted launch with an attached console. The fixture
+    // receives only a synthetic private path and loopback port over control I/O.
+    let args = if args == ["--terminal-worker"] {
+        let (_input, output) = play_windows_boundary::terminal_io().unwrap();
+        assert_eq!(
+            play_windows_boundary::screen_size(&output).unwrap(),
+            (90, 20)
+        );
+        let (path, port): (String, u16) = serde_json::from_reader(std::io::stdin()).unwrap();
+        vec!["boundaries".into(), path, port.to_string()]
+    } else {
+        args
+    };
     match args.as_slice() {
         [mode, path, port] if mode == "boundaries" => {
             let binary = env::current_exe().unwrap();

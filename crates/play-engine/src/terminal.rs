@@ -7,7 +7,13 @@ use std::path::Path;
 use uuid::Uuid;
 
 #[cfg(any(target_os = "macos", target_os = "linux"))]
-mod unix;
+#[path = "terminal/unix.rs"]
+mod platform;
+#[cfg(windows)]
+#[path = "terminal/windows.rs"]
+mod platform;
+#[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+mod session;
 
 #[derive(Debug, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
@@ -42,8 +48,8 @@ pub enum Command {
 
 #[derive(Default)]
 pub struct Manager {
-    #[cfg(any(target_os = "macos", target_os = "linux"))]
-    session: Option<unix::Session>,
+    #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
+    session: Option<session::Session>,
 }
 impl Manager {
     pub fn handle(
@@ -52,7 +58,7 @@ impl Manager {
         executable: Option<&Path>,
         store: &mut crate::workspace::Manager,
     ) -> Result<Value> {
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
         {
             if let Command::Open {
                 context,
@@ -62,10 +68,10 @@ impl Manager {
             } = command
             {
                 store.authorize_context(&context)?;
-                if self.session.as_ref().is_some_and(unix::Session::is_open) {
+                if self.session.as_ref().is_some_and(session::Session::is_open) {
                     return Err("terminal_busy");
                 }
-                let session = unix::Session::open(
+                let session = session::Session::open(
                     executable.ok_or("native_policy_unavailable")?,
                     context,
                     selection,
@@ -79,14 +85,14 @@ impl Manager {
             }
             self.session.as_mut().ok_or("terminal_closed")?.view()
         }
-        #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+        #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
         {
             let _ = (command, executable, store);
             Err("native_policy_unavailable")
         }
     }
     pub fn poll(&mut self) -> Result<Option<crate::protocol::Command>> {
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
         {
             if let Some(session) = &mut self.session {
                 return session.poll();
@@ -95,7 +101,7 @@ impl Manager {
         Ok(None)
     }
     pub fn reply(&mut self, response: Value) -> Result<()> {
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
         {
             if let Some(session) = &mut self.session {
                 return session.reply(response);
@@ -105,7 +111,7 @@ impl Manager {
         Err("terminal_closed")
     }
     pub fn close(&mut self) {
-        #[cfg(any(target_os = "macos", target_os = "linux"))]
+        #[cfg(any(windows, target_os = "macos", target_os = "linux"))]
         {
             self.session.take();
         }
@@ -113,6 +119,8 @@ impl Manager {
 }
 
 pub fn worker() -> Result<()> {
+    #[cfg(windows)]
+    return platform::worker();
     #[cfg(target_os = "macos")]
     {
         use std::os::unix::process::CommandExt;
@@ -139,7 +147,7 @@ pub fn worker() -> Result<()> {
         })
         .map_err(|_| "terminal_failed")
     }
-    #[cfg(not(any(target_os = "macos", target_os = "linux")))]
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     Err("native_policy_unavailable")
 }
 

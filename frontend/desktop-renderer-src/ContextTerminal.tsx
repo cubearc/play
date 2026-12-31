@@ -226,7 +226,7 @@ export function ContextTerminal({
         if (alive) {
           setStatus("Unavailable");
           setError(
-            "A native terminal could not be opened. Close another session or reconnect. This preview requires macOS or Linux with native isolation support.",
+            "Could not open the Cube terminal. Close any other session and choose Reconnect. The terminal requires native isolation.",
           );
         }
       });
@@ -283,15 +283,17 @@ export function ContextTerminal({
           >
             Insert Asset
           </VscodeButton>
-          <VscodeButton
-            secondary
-            disabled={attaching}
-            onClick={() => void attach()}
-          >
-            {attachment
-              ? "Disconnect external terminal"
-              : "Use external terminal"}
-          </VscodeButton>
+          {window.play.externalTerminalAvailable && (
+            <VscodeButton
+              secondary
+              disabled={attaching}
+              onClick={() => void attach()}
+            >
+              {attachment
+                ? "Disconnect external terminal"
+                : "Use external terminal"}
+            </VscodeButton>
+          )}
           <VscodeButton secondary onClick={onReconnect}>
             Reconnect
           </VscodeButton>
