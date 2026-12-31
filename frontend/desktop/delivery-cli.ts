@@ -1,7 +1,7 @@
 //! Offline preview-delivery tooling; excluded from packaged runtime files.
 import { constants } from "node:fs";
 import { open, writeFile } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { packageName } from "./disk-image.ts";
 import { signManifest } from "./update-metadata.ts";
 import { verifyLocalUpdate } from "./verify-update.ts";
@@ -24,7 +24,7 @@ const [action, ...args] = process.argv.slice(2);
 if (action === "sign" && args.length === 3) {
   const [proofPath, keyPath, output] = args as [string, string, string];
   const proof = JSON.parse(await bounded(resolve(proofPath), 16384));
-  packageName(proof.artifact);
+  if (proof.bundle?.platform === "darwin") packageName(proof.artifact);
   const now = Date.now();
   const signed = signManifest(
     { ...proof, issuedAt: now, expiresAt: now + 86400000 },
@@ -58,7 +58,10 @@ if (action === "sign" && args.length === 3) {
     JSON.stringify(
       {
         ...result,
-        verifiedCopy: resolve(output),
+        verifiedCopy:
+          process.platform === "darwin"
+            ? resolve(output)
+            : join(resolve(output), "bundle"),
         installation: "manual_after_quit",
         publisherSigning: "absent",
       },
@@ -68,6 +71,6 @@ if (action === "sign" && args.length === 3) {
   );
 } else {
   throw new Error(
-    "usage: delivery-cli sign PROOF PRIVATE_KEY NEW_MANIFEST | verify MANIFEST TRUSTED_PUBLIC_KEY DMG NEW_VERIFIED_DMG CURRENT_VERSION",
+    "usage: delivery-cli sign PROOF PRIVATE_KEY NEW_MANIFEST | verify MANIFEST TRUSTED_PUBLIC_KEY PACKAGE NEW_VERIFIED_COPY CURRENT_VERSION",
   );
 }

@@ -18,6 +18,8 @@ import { createDiskImage } from "./disk-image.ts";
 import { verifyNative } from "./integrity.ts";
 import { nativeFiles } from "./native-files.ts";
 
+import { portableTree } from "./portable.ts";
+
 const root = fileURLToPath(new URL("../../", import.meta.url));
 const frontend = join(root, "frontend");
 const native = join(frontend, "desktop-native");
@@ -142,6 +144,21 @@ try {
     throw new Error("package_not_created_choose_empty_destination");
   const application =
     platform === "darwin" ? join(packaged, "Cube Play.app") : undefined;
+  if (!application) {
+    const receipt = {
+      format: "cube-play.preview-package",
+      formatVersion: 1,
+      channel: "local-test",
+      artifact: `Cube-Play-${metadata.version}-${platform}-${arch}.bundle`,
+      ...(await portableTree(packaged)),
+      bundle: proof,
+    };
+    await writeFile(
+      `${packaged}.proof.json`,
+      JSON.stringify(receipt, null, 2),
+      { flag: "wx", mode: 0o600 },
+    );
+  }
   const installers = application
     ? [await createDiskImage(application, output, metadata.version)]
     : [];

@@ -373,3 +373,79 @@ jobs:
             play/frontend/playwright-report/*.png
             play/frontend/desktop-packages/Cube Play-win32-x64/resources/app/package-proof.json
           if-no-files-found: warn
+
+  package-lifecycle:
+    name: Installed preview lifecycle (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-26, macos-26-intel, ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 75
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          path: play
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 126dfe64cf11f54af7aec49321fff3c32d7e3da8
+          path: previous
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: cubearc/cube
+          ref: e510ae3af1b762d909bba3b84c71c1770eb3d74f
+          path: cube
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: play/frontend/.nvmrc
+          cache: npm
+          cache-dependency-path: play/frontend/package-lock.json
+      - name: Build the actual previous installation
+        working-directory: previous/frontend
+        shell: bash
+        run: |
+          npm ci
+          npm run build
+          npm run desktop:package
+      - name: Build and verify the replacement with a disposable test key
+        working-directory: play/frontend
+        shell: bash
+        run: |
+          npm ci
+          npm run build
+          npm run desktop:package
+          npm run desktop:prepare-install
+      - name: Configure Chromium isolation in each installed Linux copy
+        if: runner.os == 'Linux'
+        working-directory: play/frontend
+        run: |
+          npx playwright install-deps chromium
+          for copy in previous current reinstall; do
+            helper="playwright-report/install-fixtures/$copy/chrome-sandbox"
+            test -f "$helper" && test ! -L "$helper" || exit 1
+            sudo chown root:root "$helper"
+            sudo chmod 4755 "$helper"
+          done
+      - name: Exercise install, rollback, removal and reinstall
+        working-directory: play/frontend
+        shell: bash
+        env:
+          PLAY_INSTALL_PROOF: playwright-report/install-proof.json
+        run: |
+          if [ "$RUNNER_OS" = Linux ]; then
+            xvfb-run -a npm run desktop:install-test
+          else
+            npm run desktop:install-test
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: installation-proof-${{ matrix.os }}
+          path: play/frontend/playwright-report/install-proof.json
+          if-no-files-found: error

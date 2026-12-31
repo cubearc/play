@@ -66,6 +66,13 @@ Cube CLI and the verified native helpers. Running it does not require Cargo, npm
 Docker or the source checkout. Linux still needs the OS libraries and Chromium
 sandbox support described above; missing enforcement remains an error.
 
+On Windows and Linux the adjacent `.proof.json` file supports
+[offline test-channel verification](reference/desktop-delivery.md#verify-an-offline-test-update).
+Save edits and quit before installing a verified directory at a new location.
+Keep the previous installation until the new app reopens your work. To roll back,
+quit and open the previous compatible installation. Remove only the application
+directory when uninstalling. Keep the user profile and original sources.
+
 On Linux, keep the `cube-play-linux-*` directory in a path without spaces. The
 setuid Chromium sandbox helper [truncates executable paths containing spaces](https://github.com/electron/electron/issues/21309);
 the package builder rejects such an output path. Keep the sandbox enabled and
@@ -101,7 +108,7 @@ reopens retained work. Unsupported stores are refused without conversion.
 
 This is a local qualification installer with no Apple publisher signing or
 notarization. For an offline signed test-channel check before
-manual replacement, see [Mac delivery qualification](reference/desktop-delivery.md).
+manual replacement, see [Desktop delivery qualification](reference/desktop-delivery.md).
 
 
 Use **Quit** to end the app. Closing a window on macOS can leave the app and its

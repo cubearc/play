@@ -1,9 +1,11 @@
-//! Real previous/current macOS apps and manual replacement; no automatic updater claim.
+//! Real previous/current packaged apps and manual replacement; no automatic updater claim.
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { cp, mkdtemp, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import test from "node:test";
+import { promisify } from "node:util";
 import {
   type ElectronApplication,
   _electron as electron,
@@ -15,19 +17,47 @@ import { newer } from "./update-metadata.ts";
 async function proof(app: string) {
   return JSON.parse(
     await readFile(
-      join(app, "Contents/Resources/app/package-proof.json"),
+      join(
+        app,
+        process.platform === "darwin"
+          ? "Contents/Resources/app"
+          : "resources/app",
+        "package-proof.json",
+      ),
       "utf8",
     ),
   );
 }
 async function launch(app: string, profile: string) {
+  const executablePath = join(
+    app,
+    process.platform === "darwin"
+      ? "Contents/MacOS/cube-play"
+      : process.platform === "win32"
+        ? "cube-play.exe"
+        : "cube-play",
+  );
+  const probe = await promisify(execFile)(
+    executablePath,
+    ["--desktop-protocol"],
+    { timeout: 10000, maxBuffer: 4096 },
+  );
+  assert.equal(probe.stdout.trim(), "cube-play 1");
   const application = await electron.launch({
-    executablePath: join(app, "Contents/MacOS/cube-play"),
+    executablePath,
     chromiumSandbox: true,
     args: [`--user-data-dir=${profile}`],
-    env: { PATH: "/usr/bin:/bin" },
+    env: {
+      PATH:
+        process.platform === "win32"
+          ? (process.env.SystemRoot ?? "C:\\Windows")
+          : "/usr/bin:/bin",
+      ...(process.env.DISPLAY ? { DISPLAY: process.env.DISPLAY } : {}),
+      ...(process.env.XAUTHORITY ? { XAUTHORITY: process.env.XAUTHORITY } : {}),
+    },
   });
   try {
+    assert.equal(await application.evaluate(({ app }) => app.isPackaged), true);
     const page = await application.firstWindow();
     await page.waitForFunction(
       () => typeof window.play?.workspace === "function",
@@ -46,31 +76,56 @@ async function launch(app: string, profile: string) {
   }
 }
 
-test("real Mac previews preserve evidence through install, replacement, manual rollback, removal and reinstallation", {
-  skip: process.platform !== "darwin",
+test("real packaged previews preserve evidence through install, replacement, manual rollback, removal and reinstallation", {
   timeout: 180000,
 }, async () => {
-  if (!process.env.PLAY_PREVIOUS_MAC_APP || !process.env.PLAY_CURRENT_MAC_APP)
-    throw new Error(
-      "Set PLAY_PREVIOUS_MAC_APP and PLAY_CURRENT_MAC_APP to real clean packaged applications.",
-    );
-  const previous = resolve(process.env.PLAY_PREVIOUS_MAC_APP),
-    current = resolve(process.env.PLAY_CURRENT_MAC_APP);
+  const staged = resolve("playwright-report/install-fixtures");
+  const manualMac =
+    process.platform === "darwin" &&
+    process.env.PLAY_PREVIOUS_MAC_APP &&
+    process.env.PLAY_CURRENT_MAC_APP;
+  const previous = manualMac
+      ? resolve(String(process.env.PLAY_PREVIOUS_MAC_APP))
+      : join(staged, "previous"),
+    current = manualMac
+      ? resolve(String(process.env.PLAY_CURRENT_MAC_APP))
+      : join(staged, "current");
+  // Move only disposable copies created by prepare-install. Keep original
+  // application paths and the system-configured Linux sandbox helper intact.
+  const install = async (source: string, dest: string) => {
+    if (manualMac)
+      await cp(source, dest, { recursive: true, verbatimSymlinks: true });
+    else await rename(source, dest);
+  };
   const beforeProof = await proof(previous),
     afterProof = await proof(current);
   assert.equal(beforeProof.sourceDirty, false);
   assert.equal(afterProof.sourceDirty, false);
   assert.ok(newer(afterProof.appVersion, beforeProof.appVersion));
-  const root = await mkdtemp(join(tmpdir(), "play-real-install-"));
-  const installed = join(root, "Cube Play.app"),
+  const root = await mkdtemp(
+    join(manualMac ? tmpdir() : staged, "play-real-install-"),
+  );
+  const installed = join(
+      root,
+      process.platform === "linux" ? "cube-play" : "Cube Play.app",
+    ),
     incoming = join(root, "incoming.app"),
     backup = join(root, "previous.app"),
     profile = join(root, "profile");
   let application: ElectronApplication | undefined;
   try {
-    await cp(previous, installed, { recursive: true, verbatimSymlinks: true });
+    await install(previous, installed);
     application = await launch(installed, profile);
     let page = await application.firstWindow();
+    const source = join(root, "Original clue – test.bin");
+    const bytes = Buffer.from([0, 1, 255, 13, 10]);
+    await writeFile(source, bytes, { flag: "wx" });
+    await application.evaluate(({ dialog }, path) => {
+      dialog.showOpenDialog = async () => ({
+        canceled: false,
+        filePaths: [path],
+      });
+    }, source);
     const saved = await page.evaluate(async () => {
       const workspace = await window.play.workspace({
         kind: "create",
@@ -178,6 +233,13 @@ test("real Mac previews preserve evidence through install, replacement, manual r
         title: "Separate clue",
         text: "Never merge this context.",
       });
+      if (
+        !(await window.play.importFile({
+          context: foreign,
+          key: crypto.randomUUID(),
+        }))
+      )
+        throw new Error("fixture_import_cancelled");
       return { context, foreign, run: run.id, solution };
     });
     const capture = async () =>
@@ -215,12 +277,13 @@ test("real Mac previews preserve evidence through install, replacement, manual r
     await cp(current, incoming, { recursive: true, verbatimSymlinks: true });
     await rm(incoming, { recursive: true });
     assert.deepEqual(await proof(installed), beforeProof);
-    await cp(current, incoming, { recursive: true, verbatimSymlinks: true });
+    await install(current, incoming);
     await rename(installed, backup);
     await rename(incoming, installed);
     application = await launch(installed, profile);
     page = await application.firstWindow();
     assert.deepEqual(await capture(), original);
+    assert.deepEqual(await readFile(source), bytes);
     await application.close();
     application = undefined;
     await rm(installed, { recursive: true });
@@ -228,14 +291,16 @@ test("real Mac previews preserve evidence through install, replacement, manual r
     application = await launch(installed, profile);
     page = await application.firstWindow();
     assert.deepEqual(await capture(), original);
+    assert.deepEqual(await readFile(source), bytes);
     await application.close();
     application = undefined;
     // Removal deletes only the owned app fixture. The private profile is re-used.
     await rm(installed, { recursive: true });
-    await cp(current, installed, { recursive: true, verbatimSymlinks: true });
+    await install(manualMac ? current : join(staged, "reinstall"), installed);
     application = await launch(installed, profile);
     page = await application.firstWindow();
     assert.deepEqual(await capture(), original);
+    assert.deepEqual(await readFile(source), bytes);
     if (process.env.PLAY_INSTALL_PROOF)
       await writeFile(
         process.env.PLAY_INSTALL_PROOF,
@@ -244,8 +309,10 @@ test("real Mac previews preserve evidence through install, replacement, manual r
             previous: beforeProof,
             current: afterProof,
             checks: [
+              "desktop_protocol",
               "real_core_run",
               "independent_explorations",
+              "unchanged_imported_source",
               "solution_snapshot",
               "abandoned_preparation",
               "manual_replacement",

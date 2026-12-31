@@ -2,6 +2,8 @@
 import { createHash, createPublicKey, sign, verify } from "node:crypto";
 import { artifactLimit } from "./disk-image.ts";
 
+import { portableLimit } from "./portable.ts";
+
 export interface PreviewManifest {
   format: "cube-play.preview-package";
   formatVersion: 1;
@@ -49,10 +51,8 @@ function manifest(value: unknown, now: number): PreviewManifest {
     m.formatVersion !== 1 ||
     m.channel !== "local-test" ||
     typeof m.artifact !== "string" ||
-    !/^[A-Za-z0-9._-]+\.dmg$/.test(m.artifact) ||
     !Number.isSafeInteger(m.size) ||
     m.size < 1 ||
-    m.size > artifactLimit ||
     typeof m.sha256 !== "string" ||
     !/^[a-f0-9]{64}$/.test(m.sha256) ||
     !Number.isSafeInteger(m.issuedAt) ||
@@ -65,7 +65,12 @@ function manifest(value: unknown, now: number): PreviewManifest {
     b.distribution !== "local_preview" ||
     b.publisherSigning !== "absent" ||
     b.sourceDirty !== false ||
-    b.platform !== "darwin" ||
+    !(b.platform === "darwin"
+      ? m.size <= artifactLimit && /^[A-Za-z0-9._-]+\.dmg$/.test(m.artifact)
+      : ["linux", "win32"].includes(b.platform) &&
+        m.size <= portableLimit &&
+        m.artifact ===
+          `Cube-Play-${b.appVersion}-${b.platform}-${b.architecture}.bundle`) ||
     !["arm64", "x64"].includes(b.architecture) ||
     typeof b.sourceRevision !== "string" ||
     !/^[a-f0-9]{40}$/.test(b.sourceRevision) ||

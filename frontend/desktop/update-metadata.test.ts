@@ -111,3 +111,55 @@ test("offline update metadata requires the chosen signing key, current compatibl
     /invalid_update_metadata/,
   );
 });
+
+test("signed portable previews bind the version, platform, architecture and package format", () => {
+  const { privateKey, publicKey } = generateKeyPairSync("ed25519");
+  const now = Date.now();
+  for (const platform of ["linux", "win32"]) {
+    const data = {
+      format: "cube-play.preview-package",
+      formatVersion: 1,
+      channel: "local-test",
+      artifact: `Cube-Play-0.3.1-${platform}-x64.bundle`,
+      size: 100,
+      sha256: "7".repeat(64),
+      issuedAt: now,
+      expiresAt: now + 1000,
+      bundle: {
+        distribution: "local_preview",
+        publisherSigning: "absent",
+        platform,
+        architecture: "x64",
+        appVersion: "0.3.1",
+        engineVersion: "0.2.0",
+        protocol: 30,
+        storageGeneration: 2,
+        schemaVersion: 18,
+        sourceRevision: "b".repeat(40),
+        sourceDirty: false,
+        native: { engine: "c".repeat(64) },
+      },
+    };
+    const sign = (value: unknown) =>
+      signManifest(
+        value,
+        privateKey.export({ type: "pkcs8", format: "pem" }).toString(),
+        now,
+      );
+    const doc = sign(data);
+    const key = publicKey.export({ type: "spki", format: "pem" }).toString();
+    assert.equal(
+      verifyManifest(doc, key, "0.3.0", "x64", now).manifest.bundle.platform,
+      platform,
+    );
+    for (const artifact of [
+      "test.dmg",
+      "Cube-Play-0.3.2-linux-x64.bundle",
+      "../package.bundle",
+    ])
+      assert.throws(
+        () => sign({ ...data, artifact }),
+        /invalid_update_metadata/,
+      );
+  }
+});

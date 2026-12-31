@@ -1,6 +1,6 @@
 {
   "name": "@cubearc/play-ui",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -21,7 +21,8 @@
     "desktop:package": "node desktop-dist/package.js",
     "desktop:delivery": "node desktop-dist/delivery-cli.js",
     "desktop:delivery-test": "node --test desktop-dist/delivery.e2e.js",
-    "desktop:install-test": "node --test desktop-dist/mac-install.e2e.js"
+    "desktop:prepare-install": "node desktop-dist/prepare-install.js",
+    "desktop:install-test": "node --test desktop-dist/install.e2e.js"
   },
   "dependencies": {
     "@vscode-elements/elements": "2.5.1",
