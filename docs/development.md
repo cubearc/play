@@ -48,7 +48,14 @@ node --test --test-name-pattern="native terminal connects|numeric fields compose
 
 For the [standalone preview](installation.md#build-a-standalone-preview-bundle),
 set `PLAY_PACKAGED_EXECUTABLE` to the absolute path of the packaged `cube-play.exe`
-and repeat the Electron check. The [native boundary](reference/desktop-runtime.md#windows-worker-qualification)
+and repeat the Electron check. Run these additional checks against that bundle:
+
+```powershell
+node --test --test-name-pattern="negotiates the real Rust binary|rejects a mismatched binary" desktop-dist/native.test.js
+node --test --test-name-pattern="authorized native windows|an unsupported OS package|native exports keep|Stage candidates and Solutions|canonical Challenge import" desktop-dist/desktop.e2e.js
+```
+
+The [native boundary](reference/desktop-runtime.md#windows-worker-qualification)
 tests run separately from the signed release and installer checks.
 
 ## Validate Linux workers

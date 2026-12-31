@@ -62,6 +62,9 @@ function bundle(
 const previewBuild = [
   "build",
   "--locked",
+  // Linux ships three separate copies of the engine. Exclude debug symbols
+  // from the preview so the signed directory stays within its 2 GiB budget.
+  ...(process.platform === "linux" ? ["--config", "profile.dev.debug=0"] : []),
   ...(process.platform === "darwin" && process.arch === "x64"
     ? ["--config", "profile.dev.opt-level=1"]
     : []),

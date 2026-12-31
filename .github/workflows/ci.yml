@@ -190,6 +190,10 @@ jobs:
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
+    # Keep Clippy and preview preparation on the same symbol-free profile.
+    env:
+      CARGO_PROFILE_DEV_DEBUG: "0"
+      CARGO_INCREMENTAL: "0"
     # Leave time for the full native matrix and both Electron smoke runs.
     timeout-minutes: 45
     steps:
@@ -353,6 +357,8 @@ jobs:
       - name: Test inherited CLI pipes, ConPTY and owner loss
         working-directory: play/frontend
         run: |
+          node --test --test-name-pattern="negotiates the real Rust binary|rejects a mismatched binary" desktop-dist/native.test.js
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --test --test-concurrency=1 desktop-dist/terminal.test.js
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           node --test --test-name-pattern="real Cube CLI scopes" desktop-dist/cli.test.js
@@ -364,7 +370,7 @@ jobs:
         working-directory: play/frontend
         run: |
           $env:PLAY_PACKAGED_EXECUTABLE = (Resolve-Path 'desktop-packages/Cube Play-win32-x64/cube-play.exe').Path
-          node --test --test-name-pattern="native terminal connects|numeric fields compose|native workspaces persist independent notebooks" desktop-dist/desktop.e2e.js
+          node --test --test-name-pattern="native terminal connects|numeric fields compose|native workspaces persist independent notebooks|authorized native windows|an unsupported OS package|native exports keep|Stage candidates and Solutions|canonical Challenge import" desktop-dist/desktop.e2e.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:

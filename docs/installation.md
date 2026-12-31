@@ -73,6 +73,10 @@ Keep the previous installation until the new app reopens your work. To roll back
 quit and open the previous compatible installation. Remove only the application
 directory when uninstalling. Keep the user profile and original sources.
 
+The Linux preview omits Rust debug symbols from the engine, worker, terminal
+and CLI to keep the bundle within the verifier's 2 GiB limit. Debug assertions
+and worker limits stay enabled.
+
 On Linux, keep the `cube-play-linux-*` directory in a path without spaces. The
 setuid Chromium sandbox helper [truncates executable paths containing spaces](https://github.com/electron/electron/issues/21309);
 the package builder rejects such an output path. Keep the sandbox enabled and
