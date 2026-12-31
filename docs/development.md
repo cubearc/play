@@ -17,8 +17,10 @@ From the Play repository root:
 ```sh
 npm ci --prefix frontend
 npm run desktop:build --prefix frontend
+# Full desktop suites on macOS and Linux
 npm run desktop:test --prefix frontend
 npm run desktop:smoke --prefix frontend
+# Interactive preview on all supported platforms
 npm run desktop:proof --prefix frontend
 ```
 
@@ -29,10 +31,22 @@ launches the actual Electron app with temporary private data; `desktop:proof`
 opens it interactively. The macOS helpers use local ad-hoc signatures, without a
 publisher certificate or host policy changes.
 
-The Electron preview enables native execution on macOS and Linux x64/ARM64.
-The [Windows engine qualification](reference/desktop-runtime.md#windows-worker-qualification)
-covers workers; Windows desktop and PTY integration remain incomplete. A source
-preview does not establish release support.
+## Validate the Windows terminal
+
+On Windows x64, build the preview above and run these checks in PowerShell
+from `frontend`. They cover the actual AppContainer terminal, resize, repeated
+Runs, cancellation, renderer lease expiry, owner loss and the bundled CLI.
+
+```powershell
+node --test --test-concurrency=1 desktop-dist/terminal.test.js
+node --test --test-name-pattern="real Cube CLI scopes" desktop-dist/cli.test.js
+node --test --test-name-pattern="native terminal connects|numeric fields compose" desktop-dist/desktop.e2e.js
+```
+
+For the [standalone preview](installation.md#build-a-standalone-preview-bundle),
+set `PLAY_PACKAGED_EXECUTABLE` to the absolute path of the packaged `cube-play.exe`
+and repeat the Electron check. The [native boundary](reference/desktop-runtime.md#windows-worker-qualification)
+tests run separately from the signed release and installer checks.
 
 ## Validate Linux workers
 

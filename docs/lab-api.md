@@ -20,6 +20,7 @@ SQLite, Node filesystem APIs or an unrestricted command channel.
 | Saved definitions, Trail hypotheses and revision selection | [Saved Pipelines](reference/desktop-pipelines.md) |
 | Accepted graph invocations, attempts and output retention | [PipelineRuns](reference/desktop-runs.md) |
 
-Native adapters execute Core-registered operations on macOS and Linux. Their metadata
-and schemas come from Core; catalog discovery does not authorize an adapter.
+Native adapters execute Core-registered operations on macOS, Linux and Windows
+x64. Core supplies the metadata and schemas. The engine checks the native policy
+before granting execution.
 For a working example, use [your first notebook](getting-started.md).

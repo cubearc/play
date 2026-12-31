@@ -3,10 +3,8 @@
 <a id="install-cube-play-from-source"></a>
 
 Build the current desktop preview from trusted Cube and Play checkouts side by
-side. Operations run on macOS and Linux x64/ARM64. macOS uses a locally signed
-App Sandbox helper; Linux requires enabled Landlock ABI 3 and seccomp filtering.
-The Windows preview refuses execution with `native_policy_unavailable`. Missing
-enforcement has no fallback. The interactive terminal uses the same supported native hosts.
+side. The notebook and its interactive terminal require the native isolation
+features below. Play refuses execution if it cannot apply the required policy.
 There is no release-supported signed installer or automatic updater yet.
 
 ## Prerequisites
@@ -15,7 +13,11 @@ There is no release-supported signed installer or automatic updater yet.
 - Node.js from `frontend/.nvmrc` and npm; the package minimum is Node 24.15.
 - Cube 0.18.0 sources at `../cube`, matching Play's dependency and the reviewed
   Core revision in [CI](../.github/workflows/ci.yml).
-- On macOS, Xcode Command Line Tools, including the local `codesign` tool.
+- On Windows x64, use the MSVC Rust toolchain with Visual Studio C++ Build Tools
+  and the Windows SDK. The [native terminal](reference/desktop-runtime.md#interactive-native-pty)
+  requires ConPTY, AppContainer and Job Objects. Use **Toggle Cube terminal** in
+  Play. Connecting a separate Windows terminal with `--context` is unavailable.
+- On macOS, install Xcode Command Line Tools, including the local `codesign` tool.
 - On Linux, an active graphical session and Electron/Chromium runtime libraries.
   Ubuntu 24.04 x64/ARM64 is tested. Chromium must have a usable OS sandbox;
   never launch with `--no-sandbox`. See [Linux validation](development.md#validate-linux-electron)
@@ -55,9 +57,11 @@ After the source build, create a bundle for the current host and architecture:
 npm run desktop:package --prefix frontend
 ```
 
-The command places **Cube Play** under `frontend/desktop-packages/`. macOS produces
-an application bundle, a read-only `.dmg` and its SHA-256 identity receipt; Linux produces a directory containing `cube-play`. Copy the
-whole bundle/directory together. The package contains Electron, the Rust engine,
+The command places **Cube Play** under `frontend/desktop-packages/`.
+On Windows x64, keep the entire `Cube Play-win32-x64` directory together and
+open `cube-play.exe`. The portable preview is unsigned. macOS produces an
+application bundle, a read-only `.dmg` and a SHA-256 identity receipt. Linux
+produces a directory containing `cube-play`. The package contains Electron, the Rust engine,
 Cube CLI and the verified native helpers. Running it does not require Cargo, npm,
 Docker or the source checkout. Linux still needs the OS libraries and Chromium
 sandbox support described above; missing enforcement remains an error.
@@ -96,8 +100,7 @@ or your authorized source folders. Reinstalling the same compatible preview
 reopens retained work. Unsupported stores are refused without conversion.
 
 This is a local qualification installer with no Apple publisher signing or
-notarization. It does not establish a signed public release, Windows worker
-support or automatic updates. For an offline signed test-channel check before
+notarization. For an offline signed test-channel check before
 manual replacement, see [Mac delivery qualification](reference/desktop-delivery.md).
 
 

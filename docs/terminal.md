@@ -6,8 +6,8 @@
 <a id="session-and-resource-boundaries"></a>
 <a id="working-directories"></a>
 
-The macOS and Linux Electron preview includes a native terminal using Cube
-CLI contextual commands. It reads Stage Assets and runs a selected Pipeline through the same Rust
+The **Cube terminal** in the Electron preview reads Stage Assets and runs a
+selected Pipeline through the same Rust
 coordinator used by **Run cell**. Results remain beside their producing cell and
 in Run history.
 
@@ -29,6 +29,11 @@ in Run history.
 The Linux terminal uses the same contextual commands and retained Run evidence.
 This capture comes from the actual Electron test with disposable example data.
 [Open the Linux capture full size](assets/desktop/linux-terminal.png).
+
+![Cube Play on Windows x64 with the built-in terminal showing a completed Run and its Hello output.](assets/desktop/windows-terminal.png)
+
+In the Windows preview, `run status` shows the output beside the pinned Trail.
+[Open the Windows capture full size](assets/desktop/windows-terminal.png).
 
 Each `selected` command creates a separate Run from the pinned selection. Moving
 to another Trail does not silently retarget the open terminal. Choose **Reconnect**
@@ -74,16 +79,14 @@ replies show a truncation notice; inspect the saved Run in Play for retained dat
 The [runtime reference](reference/desktop-runtime.md#interactive-native-pty)
 contains exact limits and transport details.
 
-Native PTY execution requires macOS or Linux with Landlock and seccomp. Windows
-enforcement and release packaging remain in
-[#48](https://github.com/cubearc/play/issues/48) and the platform tasks. The separate
-[Run with Cube CLI](explorations.md#run-a-cell-with-cube-cli) action remains available
-for a single attached command.
+The [platform prerequisites](installation.md#prerequisites) apply to both
+the terminal and [Run with Cube CLI](explorations.md#run-a-cell-with-cube-cli).
+On Windows x64, use the built-in terminal for interactive commands.
 
 ## Use an external terminal
 
-Choose **Use external terminal** in the Cube terminal panel. Play displays a
-command prefix containing an explicit private context-file path. Paste that
+On macOS or Linux, choose **Use external terminal** in the Cube terminal panel.
+Play displays a command prefix containing an explicit private context-file path. Paste that
 prefix into your terminal and append a contextual command, for example:
 
 ```text

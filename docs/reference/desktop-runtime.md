@@ -18,14 +18,12 @@ text Asset revisions for Core execution in a separate worker. Graph
 and the chosen private output retention. Persistent account credentials and Cloud
 authentication are not implemented.
 
-The Electron proof executes on macOS with a locally ad-hoc-signed App Sandbox
-helper and on Linux x64/ARM64 with mandatory Landlock and seccomp. Both use the
-same engine, Core registry and Run supervisor. The Windows engine uses the
-[AppContainer worker boundary](#windows-worker-qualification); desktop/PTY
-integration is incomplete. Required policy failures return
-`native_policy_unavailable`, without an unrestricted or container fallback.
-These proofs do not establish a release-supported desktop distribution or signed
-packages. The interactive native PTY below supports macOS and Linux development builds.
+The preview runs on macOS with a locally signed App Sandbox helper, on Linux
+x64/ARM64 with mandatory Landlock and seccomp, and on Windows x64 with
+[AppContainer and Job Objects](#windows-worker-qualification). All three hosts
+share the same Core registry, Run supervisor and [interactive CLI](#interactive-native-pty).
+A missing required policy returns `native_policy_unavailable`. The preview has
+no unrestricted execution fallback or publisher-signed release packages.
 
 Graph execution discovers the data executors registered in Core. Descriptors
 supply operation names, typed ports, parameters and representations; Play has no
@@ -358,9 +356,8 @@ The interactive Linux terminal uses the same coordinator and scoped evidence.
 Distribution packaging and the remaining runtime retirement are separate work in [#62](https://github.com/cubearc/play/issues/62).
 
 The release target matrix is Windows x64, macOS x64/arm64 and Linux x64.
-Windows worker qualification below does not qualify terminal or distribution
-capabilities. Job Objects alone do not establish a filesystem/network boundary.
-These worker proofs advertise no release-supported distribution matrix.
+The Windows worker and terminal have separate native tests. The tested preview
+does not establish a release-supported distribution matrix.
 
 Run `npm run desktop:test --prefix frontend` for real engine/worker and adversarial
 capability checks, and `npm run desktop:smoke --prefix frontend` for actual Electron
@@ -402,10 +399,10 @@ See [Job limit accounting](https://learn.microsoft.com/en-us/windows/win32/api/w
 Actual Windows probes cover private file/network/descendant denial, source paths
 with spaces/Unicode and more than 260 characters, private-commit exhaustion,
 supervised CPU termination, independent worker pipe closure and kernel process
-cleanup after abrupt owner death. These are engine qualification checks.
-ConPTY, external CLI attachment, packaged desktop journeys, installer/update
-lifecycle and restart cleanup of orphaned profiles/images remain unqualified;
-this boundary does not establish a supported Windows desktop distribution.
+cleanup after abrupt owner death. The terminal probe repeats file, network and
+child-process denial with an attached console. External Windows CLI attachment,
+installer/update lifecycle and recovery of orphaned profiles and staged images
+after a crash remain separate from these checks.
 
 ## Private data and Cloud handoff
 
@@ -505,9 +502,20 @@ Path lookups, socket creation, external connections, fork/exec and signalling
 other processes remain denied. Worker policies do not gain these terminal rights.
 The same fixed allocator environment is applied before starting either helper.
 
-Stdin and stderr use the PTY; stdout is an inherited private duplex Unix socket.
-Terminal text is presentation, never an engine command or captured evidence.
-The separate socket uses the same version-1 attached frames, with a fresh nonce
+On macOS and Linux, stdin and stderr use the PTY and stdout carries a private
+duplex Unix socket.
+
+On Windows x64, the engine opens a [ConPTY session](https://learn.microsoft.com/en-us/windows/console/creating-a-pseudoconsole-session)
+and starts the verified engine image in terminal mode. A fresh empty-capability
+AppContainer and single-process Job constrain the helper. It runs the pinned
+`cube-cli` session with `CONIN$` and `CONOUT$` for interaction. The engine owns
+resize and the CLI reads the current buffer dimensions for `size`. The two
+inherited pipes carry private control frames on stdin and stdout. Independent
+writers bound each write to 100 ms. The terminal keeps the worker CPU and
+private-commit limits with a separate 300-second interactive wall deadline.
+
+The CLI renders terminal text for display only. The private channel uses the
+same version-1 attached frames, with a fresh nonce
 and selected Run intent key after every acknowledged command. Workspace,
 Exploration, Stage and storage generation stay fixed. The engine compares a Run
 request with the exact frozen selection and delegates only Asset/Pipeline reads
@@ -531,7 +539,7 @@ reply must be reconciled in Run history before submitting again.
 | Human reply display | 16,384 UTF-8 bytes plus truncation notice |
 | Dimensions | 20–300 columns and 4–100 rows |
 | Private frames | Existing 262,144-byte strict JSON ceiling and bounded two-frame queue |
-| CLI resources | Existing helper CPU, VM-growth, descriptors, file-size and no-child limits |
+| CLI resources | Host worker CPU and memory limits, one restricted process, no children |
 
 The panel polls bounded output; it neither stores scrollback nor schedules nodes.
 Only admitted Runs become evidence. Closing the terminal kills and reaps its CLI
@@ -547,9 +555,8 @@ thread seal. No interactive command is read until that policy succeeds. The
 macOS helper retains its separate App Sandbox boundary and the fixed software
 execution pool; it does not claim Linux's kernel thread-set enforcement.
 
-The interactive PTY does not provide shell job control, grandchildren, Windows
-PTYs or signed distribution support. External terminals use the separate explicit
-connection described in the [terminal guide](../terminal.md).
+The terminal accepts only contextual CLI commands. External connections
+use the separate macOS/Linux flow in the [terminal guide](../terminal.md).
 
 ## Local Challenge import boundary
 

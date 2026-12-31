@@ -17,9 +17,23 @@ npm ci --prefix frontend
 npm run check --prefix frontend
 npm run typecheck --prefix frontend
 npm run build --prefix frontend
+# Full desktop suite on macOS and Linux
 npm run desktop:test --prefix frontend
 npm run desktop:smoke --prefix frontend
 ```
+
+On Windows x64, build the native fixtures before the Rust tests. From the Play
+root, run the following commands in PowerShell.
+
+```powershell
+cargo build -p play-engine --example windows-boundary-probe --locked
+cargo build -p play-windows-boundary --example owned-processes --locked
+cargo test -p play-engine --test windows_native --locked -- --test-threads=1
+```
+
+Follow [Validate the Windows terminal](../development.md#validate-the-windows-terminal)
+for the CLI, ConPTY and Electron checks. The **Windows contextual CLI and ConPTY**
+job repeats the two Electron journeys against the standalone preview.
 
 The Rust suite checks explicit Workspace/Exploration ownership, independent
 notebooks, immutable Assets/Notes/Pipelines/Runs, ordered and grouped Blocks,

@@ -4,10 +4,10 @@
 <a id="session-and-resource-boundaries"></a>
 <a id="terminal-resource-and-transport-boundaries"></a>
 
-The Electron preview supports attached contextual CLI commands through private
-pipes and an interactive macOS/Linux PTY with a separate private control socket.
-External terminal discovery and Windows PTY enforcement remain separate
-work. The runtime contract records implemented limits and remaining boundaries.
+The built-in terminal uses a native PTY on macOS and Linux and ConPTY on
+Windows x64. Private control channels carry the contextual requests and
+responses. The [session limits](desktop-runtime.md#interactive-native-pty)
+apply across these platforms. External connections require macOS or Linux.
 
 - [Native process and CLI contract](desktop-runtime.md)
 - [Use the Cube terminal](../terminal.md)

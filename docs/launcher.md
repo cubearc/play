@@ -18,8 +18,8 @@ app has one active Workspace shared by up to eight workbench windows. Use
 other windows before changing Workspaces. Runs remain with the engine when a
 window closes, including the last window. Open the app or source folder again to
 restore a window. Use **Quit Cube Play** on macOS or **File → Quit** on Linux
-to end the engine and revoke external connections. [External terminals](terminal.md#use-an-external-terminal) attach
-through an explicit temporary context file.
+and Windows to end the engine. On macOS and Linux, quitting also revokes
+[external terminal connections](terminal.md#use-an-external-terminal).
 
 Reopening the app restores the last successfully opened Workspace, Exploration
 and selected Stage. Workspace identity comes from the engine, rather than a
@@ -28,13 +28,10 @@ only in memory.
 
 ## Platforms and permissions
 
-The Electron preview enables operation execution on macOS and Linux x64/ARM64.
-Linux requires Landlock and seccomp; missing enforcement refuses execution.
-Windows desktop/PTY integration remains incomplete. The
-[Windows worker contract](reference/desktop-runtime.md#windows-worker-qualification)
-describes the qualified engine boundary. See
-[installation](installation.md) for the actual source workflow; the Electron path
-requires neither a browser session URL nor Docker/WSL setup.
+See [installation](installation.md) for platform requirements. Play checks the
+native execution policy before starting an operation or terminal session. A
+missing policy prevents execution. Opening a Workspace never grants the
+renderer a shell or unrestricted file access.
 
 Choose individual PNGs through **Add image** in a Stage. The trusted native dialog
 passes only the selected file for bounded import; it does not grant the renderer

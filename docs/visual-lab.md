@@ -40,8 +40,7 @@ revision when selected.
 Only installed compatible native adapters appear for each source. Image input is
 validated as `image.samples`; ROT13 and Brainfuck require text. The engine also
 rejects incompatible requests independently of the selector. This Electron
-workflow executes on macOS and Linux with the required
-[native enforcement](reference/desktop-runtime.md#linux-worker-boundary).
+workflow requires the [native policy for the host](reference/desktop-runtime.md#implemented-development-proof).
 
 Click the caption to open its own text canvas. Its ROT13 or Brainfuck operation
 uses the caption Asset, not the image pixels. The caption still appears with the

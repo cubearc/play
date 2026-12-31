@@ -295,10 +295,7 @@ Closing or quitting with unsaved reasoning offers **Keep editing** or
 | Run active text cell | Cmd+Enter | Ctrl+Enter |
 | Save editor or focused Note | Cmd+S | Ctrl+S |
 
-The Electron preview runs operations on macOS and Linux with the required
-native enforcement. The Windows desktop preview refuses execution even though its UI has
-keyboard bindings. The interactive terminal supports macOS and Linux.
-[Installation](installation.md) states the
-platform scope. Export selected Assets, retained Run outputs or a saved Solution
+[Installation](installation.md) describes native requirements for **Run cell**
+and the [Cube terminal](terminal.md). Export selected Assets, retained Run outputs or a saved Solution
 revision through [Export selected evidence](exports.md). Image replacement and
 permanent Block deletion are not available in this preview.

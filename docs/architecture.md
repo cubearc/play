@@ -16,7 +16,7 @@ Algorithms, operation metadata and input/output contracts belong to `cube-core`.
 | Typed preload | Closed application commands without Node, path or database authority |
 | Electron main | Trusted-frame validation, native file chooser, app lifecycle and exact engine startup |
 | Rust engine (`crates/play-engine`) | Ownership, private SQLite, revisions, admission and Run supervision |
-| Bundled Cube CLI | Attached commands and macOS/Linux contextual PTY; private control channel, no domain database |
+| Bundled Cube CLI | Attached commands and contextual PTY with a private control channel |
 | Native worker | Bounded Core operation execution under the platform policy |
 
 The preview shares one engine and one active managed Workspace across up to eight
@@ -90,9 +90,9 @@ CPU/wall monitor. Its native qualification executes the complete installed Core
 fixture matrix and verifies evidence after restart. See the
 [Windows worker contract](reference/desktop-runtime.md#windows-worker-qualification).
 
-Windows desktop/PTY integration, publisher-signed packages and verified updates
-remain incomplete. Local build digests and
-ad-hoc signing are development checks, not publisher authentication. A
+The Windows terminal uses [ConPTY](reference/desktop-runtime.md#interactive-native-pty)
+for display and input. Separate inherited pipes carry typed requests and replies.
+Publisher signing and verified updates remain separate from preview integrity checks. A
 [standalone preview bundle](installation.md#build-a-standalone-preview-bundle)
 stages compiled runtime files and exact native components; its receipt records
 version/digest/source identity without claiming a signed release. See
@@ -120,5 +120,3 @@ conformance matrix and native adapter checks retain their independent roles.
 Storage initializes one current baseline. Earlier schemas and pending conversion
 markers are refused before writes; previous stores and external volumes remain
 untouched. No format converter or compatibility runtime is shipped.
-Windows desktop/PTY execution and signed release/update requirements remain
-incomplete deliveries; removing old runtimes does not establish their support.
