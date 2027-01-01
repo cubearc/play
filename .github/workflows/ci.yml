@@ -101,7 +101,7 @@ jobs:
         with:
           persist-credentials: false
           path: play
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: play/frontend/.nvmrc
           cache: npm
@@ -150,7 +150,7 @@ jobs:
           key: native-compact
           cache-on-failure: true
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: play/frontend/.nvmrc
           cache: npm
@@ -210,7 +210,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
         with:
           components: clippy
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: play/frontend/.nvmrc
           cache: npm
@@ -286,7 +286,7 @@ jobs:
         run: |
           Get-Item target/debug/play-engine.exe, target/debug/examples/native-supervision-probe.exe | Select-Object Name, Length
           Get-PSDrive -PSProvider FileSystem | Select-Object Name, Used, Free
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: play/frontend/.nvmrc
           cache: npm
@@ -342,7 +342,7 @@ jobs:
             cube -> target
           key: windows-terminal
           cache-on-failure: true
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: play/frontend/.nvmrc
           cache: npm
@@ -408,7 +408,7 @@ jobs:
           path: cube
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version-file: play/frontend/.nvmrc
           cache: npm
